@@ -1,7 +1,14 @@
 import { OpenaiAgent } from '@micdrop/openai'
+import { buildSystemPrompt } from './guardrails'
 // import { CustomPythonAgent } from './customPythonAgent'
 
-function getSystemPrompt(lang: string) {
+/**
+ * Returns the application-specific system prompt for the Micdrop assistant.
+ *
+ * @param lang      The language the assistant should respond in.
+ * @returns         Plain application instructions (no guardrails yet).
+ */
+function getAppPrompt(lang: string): string {
   return `You are a helpful voice assistant named Micdrop.
 Your role is to help the user with their questions and requests.
 
@@ -16,19 +23,31 @@ Your role is to help the user with their questions and requests.
 `
 }
 
+/**
+ * Agent factories.
+ *
+ * Each factory accepts an optional `appGuardrails` string so that the calling
+ * product can layer its own domain-specific restrictions on top of the global
+ * safety policy without modifying the core guardrail module.
+ *
+ * Example (from a banking product's call handler):
+ *
+ *   const agent = agents.openai(lang, `
+ *     ## BANKING PRODUCT GUARDRAILS
+ *     - Only answer questions related to our savings and loan products.
+ *     - Never quote interest rates; direct users to speak with a human advisor.
+ *   `)
+ */
 export default {
-  openai: (lang: string) =>
+  openai: (lang: string, appGuardrails?: string) =>
     new OpenaiAgent({
       apiKey: process.env.OPENAI_API_KEY || '',
-      systemPrompt: getSystemPrompt(lang),
+      systemPrompt: buildSystemPrompt({
+        appSystemPrompt: getAppPrompt(lang),
+        appGuardrails,
+      }),
       autoEndCall: true,
       autoSemanticTurn: true,
       autoIgnoreUserNoise: true,
     }),
-
-  // pythonCustom: (lang: string) =>
-  //   new CustomPythonAgent({
-  //     apiUrl: 'http://127.0.0.1:5000/query',
-  //     systemPrompt: getSystemPrompt(lang),
-  //   }),
 }
